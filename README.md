@@ -35,7 +35,7 @@ Next.js App Router, React, TypeScript, Tailwind CSS, Prisma, PostgreSQL, Zod, `@
 Requirements: Node.js 20+, npm, and a PostgreSQL database (local, Neon or Supabase).
 
 1. Create a PostgreSQL database. On Neon/Supabase choose a pooled connection URL for the app and a direct URL if your provider requires it for migrations.
-2. Copy `.env.example` to `.env` and set `DATABASE_URL` and a demo-only `DEMO_SEED_PASSWORD` (at least 12 characters). Generate the app secrets using a password manager or a cryptographic random generator. Add the Gemini key from Google AI Studio when using AI features.
+2. Copy `.env.example` to `.env` and set `DATABASE_URL`, `DIRECT_URL`, and a demo-only `DEMO_SEED_PASSWORD` (at least 12 characters). Use your provider's pooled URL for `DATABASE_URL` and its direct URL for `DIRECT_URL`. Generate the app secrets using a password manager or a cryptographic random generator. Add the Gemini key from Google AI Studio when using AI features.
 3. Run `npm install`.
 4. Run `npx prisma migrate dev --name init` to create the schema and migration, then `npm run seed`.
 5. Run `npm run dev`; open `http://localhost:3000`, `/chat`, `/info`, `/support`, `/admin`, and `/docs`.
@@ -48,6 +48,7 @@ The seed adds `admin@northstar.edu`, `maya.student@northstar.edu`, and `arjun.st
 | Name | Required | Description |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL URL used by Prisma |
+| `DIRECT_URL` | Yes | Direct PostgreSQL connection used for Prisma migrations |
 | `GEMINI_API_KEY` | For AI | Server-only Google AI Studio key |
 | `GEMINI_MODEL` | No | Model name; defaults to `gemini-2.5-flash` |
 | `DEMO_SEED_PASSWORD` | For seed | Password hash used for the three sample users; the example file has a placeholder |
@@ -64,7 +65,7 @@ Use Google AI Studio, create or select a project, generate an API key, and copy 
 
 ## Database and seed
 
-Prisma schema lives in `prisma/schema.prisma`; migrations are generated and kept under `prisma/migrations` by `prisma migrate dev`. `npm run seed` loads the fictional university information and can be rerun safely. To seed a new environment, set its `DATABASE_URL` first. Keep production credentials separate from local development credentials.
+Prisma schema lives in `prisma/schema.prisma`; migrations are generated and kept under `prisma/migrations` by `prisma migrate dev`. `DATABASE_URL` serves runtime queries and can use your database provider's pooler; Prisma migrations use `DIRECT_URL`. `npm run seed` loads the fictional university information and can be rerun safely. Keep production credentials separate from local development credentials.
 
 ## API quick start
 
@@ -108,8 +109,8 @@ valid = hmac.compare_digest(expected, signature)
 1. Create a free Neon or Supabase PostgreSQL project and copy its connection string.
 2. Create a Google AI Studio key if using Gemini features.
 3. Import this local repository into the faculty-approved Git host only after you have reviewed the code and are ready. No remote is configured by this project.
-4. In Vercel, import the repository, select the Next.js framework preset and configure all variables in the Environment Variables settings (`DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `JWT_SECRET`, `WEBHOOK_SIGNING_FALLBACK_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`).
-5. Configure the production database schema by running `npx prisma migrate deploy` from a trusted deploy environment after migrations exist. Run `npm run seed` only if you want the fictional demo records in that environment; replace demo passwords before opening the site.
+4. In Vercel, import the repository, select the Next.js framework preset and configure all variables in the Environment Variables settings (`DATABASE_URL`, `DIRECT_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `DEMO_SEED_PASSWORD`, `JWT_SECRET`, `WEBHOOK_SIGNING_FALLBACK_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`).
+5. Configure the production database schema by running `npx prisma migrate deploy` from a trusted deploy environment after setting `DATABASE_URL` and `DIRECT_URL`. Run `npm run seed` only if you want the fictional demo records in that environment; replace demo passwords before opening the site.
 6. Deploy the preview, check `/api/v1/health`, sign in, and verify `/docs`. Promote to production when ready. The checked-in `vercel.json` schedules pending webhook delivery retries every five minutes; Vercel Cron availability depends on the account plan.
 7. For a post-deploy check, set `BASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a reachable HTTPS `WEBHOOK_URL`, then run `bash scripts/smoke.sh`. The script also needs `curl` and `jq`; it signs in, creates a temporary scoped key, calls chat and tickets, sends a webhook test, and confirms a delivery.
 
