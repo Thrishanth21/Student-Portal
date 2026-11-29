@@ -11,3 +11,11 @@ coverage/
 !.env.test
 *.tsbuildinfo
 /build
+
+# Local credentials and private key material
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.*

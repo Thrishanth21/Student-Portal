@@ -4,7 +4,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   DIRECT_URL: z.string().min(1, "DIRECT_URL is required for Prisma migrations"),
   GEMINI_API_KEY: z.string().optional().default(""),
-  GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must contain at least 32 characters"),
   WEBHOOK_SIGNING_FALLBACK_SECRET: z.string().min(32),
   CRON_SECRET: z.string().min(32),

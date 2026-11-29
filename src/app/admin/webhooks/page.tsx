@@ -1,6 +1,115 @@
 "use client";
-import { useEffect, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
+
 type Hook = { id: string; url: string; events: string[]; active: boolean };
-export default function WebhooksPage() { const [hooks, setHooks] = useState<Hook[]>([]); const [message, setMessage] = useState(""); async function load() { const r = await fetch("/api/v1/webhooks"); const d = await r.json(); setHooks(d.data ?? []); } useEffect(() => { void load(); }, []); async function create(e: React.FormEvent<HTMLFormElement>) { e.preventDefault(); const f = new FormData(e.currentTarget); const r = await fetch("/api/v1/webhooks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: f.get("url"), events: f.getAll("events") }) }); const d = await r.json(); setMessage(r.ok ? `Signing secret (copy now): ${d.data.secret}` : (d.error?.message ?? "Unable to create subscription.")); if (r.ok) { e.currentTarget.reset(); void load(); } } async function test(id: string) { const r = await fetch(`/api/v1/webhooks/${id}/test`, { method: "POST" }); setMessage(r.ok ? "Test event sent." : "Test event failed."); }
-  return <main className="mx-auto min-h-screen max-w-5xl px-5 py-10"><a href="/admin">← Dashboard</a><h1 className="mt-5 text-3xl font-semibold">Webhooks</h1><form onSubmit={create} className="mt-6 rounded-xl border bg-white p-5"><label>Receiver URL<input required type="url" name="url" className="ml-3 w-2/3 rounded border p-2"/></label><fieldset className="mt-4 flex flex-wrap gap-4 text-sm">{["ticket.created", "ticket.updated", "ticket.resolved", "ticket.triaged", "kb.updated", "webhook.test"].map((ev) => <label key={ev}><input type="checkbox" name="events" value={ev} className="mr-2"/>{ev}</label>)}</fieldset><button className="mt-4 rounded bg-emerald-900 px-4 py-2 text-white">Add subscription</button>{message && <p className="mt-3 break-all text-sm" role="status">{message}</p>}</form><div className="mt-6 space-y-3">{hooks.map((h) => <article key={h.id} className="flex flex-wrap justify-between gap-3 rounded-lg border bg-white p-4"><div><strong>{h.url}</strong><p className="text-sm text-slate-600">{h.events.join(", ")} · {h.active ? "Active" : "Inactive"}</p></div><div className="flex gap-4"><a className="text-emerald-800 underline" href={`/admin/webhooks/${h.id}/deliveries`}>Deliveries</a><button onClick={() => void test(h.id)}>Send test</button>{h.active && <button className="text-red-700" onClick={() => void fetch(`/api/v1/webhooks/${h.id}`, { method: "DELETE" }).then(() => load())}>Deactivate</button>}</div></article>)}</div></main>;
+const availableEvents = ["ticket.created", "ticket.updated", "ticket.resolved", "ticket.triaged", "kb.updated", "webhook.test"];
+
+export default function WebhooksPage() {
+  const [hooks, setHooks] = useState<Hook[]>([]);
+  const [message, setMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [workingId, setWorkingId] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/v1/webhooks");
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error?.message ?? "Unable to load webhooks.");
+      setHooks(result.data ?? []);
+      setLoadError("");
+    } catch {
+      setLoadError("We could not load webhooks. Refresh the page or sign in with an administrator account.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function create(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const selectedEvents = fields.getAll("events");
+    if (!selectedEvents.length) {
+      setMessage("Choose at least one event.");
+      return;
+    }
+    setSaving(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/v1/webhooks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: fields.get("url"), events: selectedEvents }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage(result.error?.message ?? "Unable to add this subscription.");
+        return;
+      }
+      setMessage(`Signing secret (copy now; it will not be shown again): ${result.data.secret}`);
+      form.reset();
+      await load();
+    } catch {
+      setMessage("We could not reach the webhook service. Check the subscription list before trying again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function sendTest(id: string) {
+    setWorkingId(id);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/v1/webhooks/${id}/test`, { method: "POST" });
+      const result = await response.json();
+      setMessage(response.ok ? "Test event sent." : (result.error?.message ?? "Test event failed."));
+    } catch {
+      setMessage("We could not reach the webhook service. Please try again.");
+    } finally {
+      setWorkingId("");
+    }
+  }
+
+  async function deactivate(id: string) {
+    setWorkingId(id);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/v1/webhooks/${id}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage(result.error?.message ?? "Unable to deactivate this subscription.");
+        return;
+      }
+      setMessage("Subscription deactivated.");
+      await load();
+    } catch {
+      setMessage("We could not reach the webhook service. Please try again.");
+    } finally {
+      setWorkingId("");
+    }
+  }
+
+  return (
+    <main className="mx-auto min-h-screen max-w-5xl px-5 py-10">
+      <a href="/admin">← Dashboard</a>
+      <h1 className="mt-5 text-3xl font-semibold">Webhooks</h1>
+      <p className="mt-2 text-slate-600">Choose one or more events. Keep the signing secret somewhere safe when it is shown.</p>
+      <form onSubmit={create} className="mt-6 rounded-xl border bg-white p-5">
+        <label className="block text-sm font-medium">Receiver URL<input required type="url" name="url" placeholder="https://example.com/webhooks" className="mt-1 w-full rounded border p-2" /></label>
+        <fieldset className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm"><legend className="mb-2 font-medium">Events</legend>{availableEvents.map((eventName) => <label key={eventName} className="flex items-center gap-2"><input type="checkbox" name="events" value={eventName} />{eventName}</label>)}</fieldset>
+        <button disabled={saving} className="mt-4 rounded-lg bg-emerald-900 px-4 py-2 font-medium text-white disabled:cursor-wait disabled:opacity-60">{saving ? "Adding…" : "Add subscription"}</button>
+      </form>
+      {message && <p className="mt-3 break-all text-sm" role="status" aria-live="polite">{message}</p>}
+      {loadError && <p className="mt-4 text-sm text-red-700" role="alert">{loadError}</p>}
+      {loading && <p className="mt-5 text-sm text-slate-600" role="status">Loading subscriptions…</p>}
+      {!loading && !loadError && hooks.length === 0 && <p className="mt-5 text-slate-600">No webhook subscriptions yet.</p>}
+      <div className="mt-6 space-y-3">{hooks.map((hook) => <article key={hook.id} className="flex flex-wrap justify-between gap-3 rounded-lg border bg-white p-4"><div className="min-w-0"><strong className="break-all">{hook.url}</strong><p className="text-sm text-slate-600">{hook.events.join(", ")} · {hook.active ? "Active" : "Inactive"}</p></div><div className="flex items-center gap-4"><a className="text-emerald-800 underline" href={`/admin/webhooks/${hook.id}/deliveries`}>Deliveries</a><button type="button" disabled={workingId === hook.id} onClick={() => void sendTest(hook.id)} className="text-emerald-800 disabled:opacity-50">{workingId === hook.id ? "Working…" : "Send test"}</button>{hook.active && <button type="button" disabled={workingId === hook.id} onClick={() => void deactivate(hook.id)} className="text-red-700 disabled:opacity-50">Deactivate</button>}</div></article>)}</div>
+    </main>
+  );
 }
