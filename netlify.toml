@@ -1,6 +1,8 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
 command = "npm run build"
-publish = ".next-build"
+publish = ".next"
 
 [[redirects]]
 from = "/api/*"
