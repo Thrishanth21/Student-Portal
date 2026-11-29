@@ -15,6 +15,12 @@ export type AppEnv = z.infer<typeof envSchema>;
 
 let cached: AppEnv | undefined;
 
+export function getSessionSecret(): string {
+  const parsed = z.string().min(32, "JWT_SECRET must contain at least 32 characters").safeParse(process.env.JWT_SECRET);
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "JWT_SECRET is required");
+  return parsed.data;
+}
+
 export function getEnv(): AppEnv {
   if (!cached) {
     const parsed = envSchema.safeParse(process.env);
