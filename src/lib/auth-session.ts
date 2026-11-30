@@ -3,9 +3,9 @@ import { SignJWT } from "jose";
 import type { Role } from "@prisma/client";
 import { getEnv } from "@/lib/env";
 
-export async function createSession(user: { id: string; name: string; role: Role }) {
+export async function createSession(user: { id: string; name: string; email: string; role: Role }) {
   const env = getEnv();
-  const token = await new SignJWT({ role: user.role, name: user.name })
+  const token = await new SignJWT({ role: user.role, name: user.name, email: user.email })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
     .setIssuedAt()
