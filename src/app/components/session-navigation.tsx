@@ -58,7 +58,7 @@ export function SessionNavigation() {
   return <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
     <Link href="/info">Indian universities</Link>
     <Link href="/chat">Ask a question</Link>
-    {!checked ? <span className="text-slate-500" aria-live="polite">Checking account…</span> : user ? <>
+    {!checked && !user ? <span className="text-slate-500" aria-live="polite">Checking account…</span> : user ? <>
       <span className="text-slate-600">Welcome, {user.name}</span>
       <Link href="/profile" className="font-medium text-emerald-900 underline">Profile</Link>
       <Link href={user.role === "ADMIN" ? "/admin" : "/support"}>{user.role === "ADMIN" ? "Admin dashboard" : "Student support"}</Link>
