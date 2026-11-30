@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 export default function SignupPage() {
-  const router = useRouter();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -33,7 +31,8 @@ export default function SignupPage() {
         setBusy(false);
         return;
       }
-      router.replace("/");
+      try { localStorage.setItem("ciap_user", JSON.stringify({ name: result.data.user.name, email: result.data.user.email, role: result.data.user.role })); } catch { /* The session cookie still works when storage is disabled. */ }
+      window.location.replace("/");
     } catch {
       setMessage("We could not reach the sign-up service. Check your connection and try again.");
       setBusy(false);
