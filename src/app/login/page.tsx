@@ -28,7 +28,7 @@ export default function LoginPage() {
         setBusy(false);
         return;
       }
-      router.push(result.data.user.role === "ADMIN" ? "/admin" : "/support");
+      router.replace(result.data.user.role === "ADMIN" ? "/admin" : "/");
     } catch {
       setMessage("We could not reach the sign-in service. Check your connection and try again.");
       setBusy(false);

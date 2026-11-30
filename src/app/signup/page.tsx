@@ -33,7 +33,7 @@ export default function SignupPage() {
         setBusy(false);
         return;
       }
-      router.push("/support");
+      router.replace("/");
     } catch {
       setMessage("We could not reach the sign-up service. Check your connection and try again.");
       setBusy(false);

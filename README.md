@@ -15,14 +15,14 @@ An individual project for **CIA-P, Gen AI Applications BTIN337**. This repositor
 
 ```mermaid
 flowchart LR
-  Student[Student browser] --> Web[Next.js App Router on Vercel]
+  Student[Student browser] --> Web[Next.js App Router on Netlify]
   Staff[Staff browser] --> Web
   Client[External API client] --> Routes[Versioned API routes]
   Web --> Routes
   Routes --> DB[(Supabase PostgreSQL)]
   Routes --> Gemini[Google Gemini API]
   Routes --> Receiver[Webhook receiver]
-  Cron[Vercel Cron] --> Retry[Webhook retry route]
+  Cron[Netlify Scheduled Function] --> Retry[Webhook retry route]
   Retry --> Receiver
 ```
 
@@ -65,7 +65,7 @@ Use Google AI Studio, create or select a project, generate an API key, and copy 
 
 ## Database and seed
 
-Prisma schema lives in `prisma/schema.prisma`; migrations are under `prisma/migrations` and applied with Prisma. `DATABASE_URL` uses Supabase transaction pooling for short-lived Vercel serverless invocations; `pgbouncer=true` disables prepared statements and `connection_limit=1` keeps each serverless instance's client pool small. `DIRECT_URL` uses a session pooler or direct connection for migrations. `npm run seed` loads the fictional university information and can be rerun safely. Keep production credentials separate from local development credentials.
+Prisma schema lives in `prisma/schema.prisma`; migrations are under `prisma/migrations` and applied with Prisma. `DATABASE_URL` uses Supabase transaction pooling for short-lived serverless invocations; `pgbouncer=true` disables prepared statements and `connection_limit=1` keeps each serverless instance's client pool small. `DIRECT_URL` uses a session pooler or direct connection for migrations. `npm run seed` loads the fictional university information and can be rerun safely. Keep production credentials separate from local development credentials.
 
 ## API quick start
 
@@ -104,22 +104,20 @@ expected = "sha256=" + hmac.new(secret.encode(), (timestamp + "." + raw_body).en
 valid = hmac.compare_digest(expected, signature)
 ```
 
-## Vercel deployment (free tier)
+## Netlify deployment
 
-1. Use the `GEN-AI-PROJECt` Supabase project, copy its transaction-pooler URL for runtime and session/direct URL for migrations.
-2. Create a Google AI Studio key if using Gemini features.
-3. Import this local repository into the faculty-approved Git host only after you have reviewed the code and are ready. No remote is configured by this project.
-4. In Vercel, import the repository, select the Next.js framework preset and configure all variables in the Environment Variables settings (`DATABASE_URL` with Supabase's transaction pooler string, `DIRECT_URL` with a session/direct string, `GEMINI_API_KEY`, `GEMINI_MODEL`, `DEMO_SEED_PASSWORD`, `JWT_SECRET`, `WEBHOOK_SIGNING_FALLBACK_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`).
-5. Configure the production database schema by running `npx prisma migrate deploy` from a trusted deploy environment after setting `DATABASE_URL` and `DIRECT_URL`. Run `npm run seed` only if you want the fictional demo records in that environment; replace demo passwords before opening the site.
-6. Deploy the preview, check `/api/v1/health`, sign in, and verify `/docs`. Promote to production when ready. The checked-in `vercel.json` schedules pending webhook delivery retries every five minutes; Vercel Cron availability depends on the account plan.
-7. For a post-deploy check, set `BASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a reachable HTTPS `WEBHOOK_URL`, then run `bash scripts/smoke.sh`. The script also needs `curl` and `jq`; it signs in, creates a temporary scoped key, calls chat and tickets, sends a webhook test, and confirms a delivery.
+1. Connect this repository to a Netlify site and use the repository root as the base directory. Netlify detects Next.js and installs its Next.js runtime automatically. The checked-in `netlify.toml` runs `npm run build`, publishes `.next`, and proxies `/api/*` to the Render service so browser API requests reach the backend.
+2. In Netlify site environment variables, add `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `WEBHOOK_SIGNING_FALLBACK_SECRET`, and `CRON_SECRET`. Set `CRON_SECRET` to the same value as Render so the scheduled function can call the protected retry route. Also add `GEMINI_API_KEY` when enabling AI features, `GEMINI_MODEL`, `DEMO_SEED_PASSWORD` if seeding, and `NEXT_PUBLIC_APP_URL` with the public Netlify URL. Give runtime secrets both **Builds** and **Functions** scopes, then trigger a new deploy after changing variables.
+3. Configure the production database schema by running `npx prisma migrate deploy` from a trusted environment with `DATABASE_URL` and `DIRECT_URL` set. Run `npm run seed` only if you want the fictional demo records in that environment; replace demo passwords before opening the site.
+4. After deploy, check `/api/health`, `/api/v1/health`, sign in, and verify `/docs`. The Netlify scheduled function retries pending webhook deliveries every five minutes on published deploys.
+5. For a post-deploy check, set `BASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a reachable HTTPS `WEBHOOK_URL`, then run `bash scripts/smoke.sh` from an environment with Bash, `curl`, and `jq`.
 
 ## Security notes and limitations
 
 - Gemini and signing secrets stay server-side; API keys are shown once and only their SHA-256 secret hashes are stored.
 - Ticket text, FAQ generation input and chat history are treated as untrusted data. Generated triage is schema-validated and never blocks ticket creation.
 - The 60 requests/minute API-key, 30/minute public chat, and 10/minute login counters are in memory and may reset or differ between serverless instances. Use a shared managed limiter for production.
-- Webhook deliveries use a five-second timeout and retry up to three attempts. Vercel Cron processes pending records; keep event handlers idempotent.
+- Webhook deliveries use a five-second timeout and retry up to three attempts. Netlify's scheduled function processes pending records on published deploys; keep event handlers idempotent.
 - Keyword retrieval is intentionally simple. Seed data is fictional and fees, dates, offices and policies are examples, not real university guidance.
 - Seed demo passwords are public by design. Replace or remove demo users before any public deployment.
-- Free-tier quotas and exact Vercel/Google/hosted database limits may change. Confirm current provider limits before a real launch.
+- Free-tier quotas and exact Netlify/Google/hosted database limits may change. Confirm current provider limits before a real launch.
