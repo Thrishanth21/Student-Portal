@@ -1,3 +1,6 @@
 import { cookies } from "next/headers";
-import { json } from "@/lib/http";
-export async function POST() { (await cookies()).delete("ciap_session"); return json({ loggedOut: true }); }
+import { NextResponse } from "next/server";
+export async function POST(request: Request) {
+  (await cookies()).delete("ciap_session");
+  return NextResponse.redirect(new URL("/", request.url), 303);
+}

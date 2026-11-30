@@ -9,7 +9,6 @@ export async function createSession(user: { id: string; name: string; role: Role
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
     .setIssuedAt()
-    .setExpirationTime("12h")
     .sign(new TextEncoder().encode(env.JWT_SECRET));
 
   (await cookies()).set("ciap_session", token, {
@@ -17,6 +16,6 @@ export async function createSession(user: { id: string; name: string; role: Role
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 12,
+    maxAge: 60 * 60 * 24 * 365 * 10,
   });
 }
